@@ -1,65 +1,86 @@
 # Indian Two-Wheeler Market Assessment — Capstone 20.1
 
-Initial report and exploratory data analysis (EDA) for the capstone research question:
+## Purpose
 
-> Which factors most significantly predict two-wheeler sales volume and resale value across Indian states, and can a machine learning model reliably forecast regional demand by brand and model segment?
+This repository demonstrates an end-to-end data-science workflow for a two-wheeler dataset: data-quality checks, exploratory analysis, resale-price regression, leakage auditing, demand classification, cross-validation, hyperparameter tuning, and exploratory clustering.
 
-## Data source
+> **Data limitation:** `bike_sales_india.csv` should be treated as a **synthetic / simulated coursework dataset**, not as verified real Indian market data. The file contains highly regular brand/fuel distributions and very similar state profiles. Conclusions therefore demonstrate analytical methods rather than real market behavior.
 
-This version of the codebase runs against the **user-provided dataset** `bike_sales_india.csv` — 10,000 two-wheeler sale records across 10 states, 8 brands, and 40 models, with columns: State, Avg Daily Distance, Brand, Model, Price, Year of Manufacture, Engine Capacity, Fuel Type, Mileage, Owner Type, Registration Year, Insurance Status, Seller Type, Resale Price, and City Tier. The file arrived with no missing values and no duplicate rows; the notebook's cleaning steps (deduplication, imputation, outlier capping, consistency checks) are still applied in full as a defensive, reusable pipeline that will handle messier data if the file is refreshed later.
+## Research question
 
-There is no explicit body-style/segment column in the raw data, so `segment` (Commuter / Sports / Cruiser / Superbike / Electric) is **engineered** from engine capacity and fuel type — see `build_notebook_real.py` / Section 3 of the notebook for the exact rule.
-
-> An earlier iteration of this repo (see `generate_data.py`, `build_notebook.py`, `build_report.js`) used a **synthetic** dataset because the original Kaggle source wasn't reachable from the build environment. Those files are kept for reference/reproducibility but are no longer the active pipeline — `build_notebook_real.py` and `build_report_real.js` (below) are what produced the current `Indian_Two_Wheeler_EDA.ipynb` and `Indian_Two_Wheeler_Capstone_Report.docx`.
+Which factors are associated with two-wheeler resale value in this dataset, and what can a leakage-safe modeling workflow demonstrate about a derived demand label?
 
 ## Repository contents
 
 | File | Description |
 |---|---|
-| `bike_sales_india.csv` | The real, user-provided dataset — 10,000 records, 15 columns. Source of truth for the current analysis. |
-| `build_notebook_real.py` | Generates `Indian_Two_Wheeler_EDA.ipynb` programmatically (via `nbformat`) against `bike_sales_india.csv` — cleaning, feature engineering, EDA charts, regression, classification, and clustering cells. Run with `python build_notebook_real.py`, then execute the notebook (see below). |
-| `Indian_Two_Wheeler_EDA.ipynb` | The deliverable notebook, pre-executed with all outputs/plots baked in, using the real dataset. |
-| `build_report_real.js` | Generates `Indian_Two_Wheeler_Capstone_Report.docx` (via `docx`/docx-js) — the written summary report with embedded charts and result tables, reflecting the real-data results. Run with `node build_report_real.js`. |
-| `Indian_Two_Wheeler_Capstone_Report.docx` | The deliverable Word report: findings summary, methodology, visuals, and model comparison tables. |
-| `generate_data.py`, `build_notebook.py`, `build_report.js`, `indian_bike_sales_raw.csv` | Legacy synthetic-data pipeline, kept for reference — not used to produce the current deliverables. |
+| `bike_sales_india.csv` | Input dataset used by the notebook. |
+| `Indian_Two_Wheeler_EDA_Corrected.ipynb` | Corrected, executed notebook containing data checks, leakage audit, baselines, cross-validation, tuning, regression, classification, and exploratory clustering. |
+| `README_Corrected.md` | This documentation file. |
 
-## Analysis pipeline (notebook)
+Do not commit `.DS_Store`, `.ipynb_checkpoints/`, virtual environments, or notebook `pip install` output.
 
-1. **Setup & Data Loading**
-2. **Data Cleaning** — text standardization, duplicate removal, missing-value imputation (median/mode), IQR-based outlier capping
-3. **Feature Engineering** — `vehicle_age_years`, `resale_ratio`, `usage_band`, `price_band`, `is_electric`, `high_demand` label
-4. **EDA** — regional sales distribution, brand market share, price clustering by segment, resale-value-vs-age, fuel/insurance breakdowns, correlation heatmap, average resale value by state
-5. **Regression — resale value**: Linear Regression baseline vs. Bagging, Random Forest, and Gradient Boosting regressors (RMSE / MAE / R²)
-6. **Classification — high vs. low demand**: Logistic Regression baseline vs. Decision Tree, Random Forest, AdaBoost, and Gradient Boosting classifiers (Accuracy / F1 / ROC-AUC)
-7. **Clustering** — K-Means grouping of states by buyer-behavior profile
-8. **Feature importance & key takeaways**
+## Key corrections made
 
-Note on the classification target: `high_demand` is derived from a groupby on `(state, brand, segment)`, so those three columns are deliberately **excluded** from the classifier's features to avoid label leakage (including them lets a model memorize the label instead of learning a real relationship).
+### 1. Dataset framing
+The analysis no longer describes the CSV as verified real-world market data. Patterns in the file are consistent with synthetic/simulated generation, so the project is framed as a methods demonstration.
 
-## Reproducing from scratch
+### 2. Demand-target leakage
+The earlier `high_demand` label was generated from counts at `state × brand × segment`, while `segment` was engineered from `fuel_type` and `engine_capacity`. This created a strong target shortcut.
 
-```bash
-pip install pandas numpy scikit-learn matplotlib seaborn nbformat nbclient ipykernel
-npm install docx   # only needed if regenerating the .docx report
+For the corrected classification experiment, the following are excluded from predictors:
 
-# bike_sales_india.csv must already be present in the project root
-python build_notebook_real.py                # -> Indian_Two_Wheeler_EDA.ipynb (unexecuted)
+- `state`
+- `brand`
+- `segment`
+- `fuel_type`
+- `engine_capacity`
+- `model`
 
-python -m ipykernel install --user --name capstone-kernel
-python -c "
-import nbformat
-from nbclient import NotebookClient
-nb = nbformat.read('Indian_Two_Wheeler_EDA.ipynb', as_version=4)
-NotebookClient(nb, timeout=600, kernel_name='capstone-kernel').execute()
-nbformat.write(nb, 'Indian_Two_Wheeler_EDA.ipynb')
-"
+The notebook also states that a genuine demand study should use an independently observed outcome such as monthly sales or registrations over time.
 
-node build_report_real.js                     # -> Indian_Two_Wheeler_Capstone_Report.docx
+### 3. Naive baselines
+The corrected analysis includes:
+
+- Mean predictor baseline for resale-price regression.
+- Majority-class baseline for demand classification.
+
+In this dataset, the majority classifier is expected to achieve about 62.8% accuracy, so trained classifiers must be judged against that baseline rather than accuracy alone.
+
+### 4. Cross-validation and tuning
+Models are evaluated with 5-fold cross-validation. Small `GridSearchCV` grids are included for Gradient Boosting regression and classification.
+
+### 5. Numerical stability
+Numeric predictors are standardized inside `ColumnTransformer` pipelines before Linear Regression and Logistic Regression. The notebook contains no `pip install` cell and avoids carrying installation logs into the submission.
+
+### 6. Clustering interpretation
+The 10 state profiles are very similar. The notebook reports their coefficients of variation and silhouette scores, and explicitly treats K-Means as an exploratory methods demonstration rather than evidence of meaningful state market segments.
+
+## How to run
+
+Place these files in the same directory:
+
+```text
+bike_sales_india.csv
+Indian_Two_Wheeler_EDA_Corrected.ipynb
+README_Corrected.md
 ```
 
-## Headline results (real data)
+Then open the notebook and run all cells in a Python environment with:
 
-- **Resale price regression:** all four models land close together — Linear Regression baseline (R² = 0.809, RMSE ≈ ₹28,929) is essentially tied with Gradient Boosting (R² = 0.809, RMSE ≈ ₹28,974), with Random Forest and Bagging slightly behind. This near-tie indicates resale price in this dataset is close to a linear function of price and vehicle age, with limited extra non-linear signal for tree ensembles to exploit.
-- **Demand classification:** Gradient Boosting best (F1 = 0.810, ROC-AUC = 0.861) vs. Logistic Regression baseline (F1 = 0.788, ROC-AUC = 0.849) — a modest but consistent ensemble edge, suggesting more non-linear structure in demand-tier prediction than in resale pricing.
-- **Clustering:** three distinguishable state buyer-behavior profiles emerge based on price, EV share, and usage intensity across the 10 states present.
-- **Data quality:** the uploaded file had 0 missing values and 0 duplicate rows, and passed all logical consistency checks (resale price ≤ price; registration year ≥ manufacture year).
+```text
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+jupyter
+```
+
+## Submission interpretation
+
+The strongest defensible result is the resale-price modeling workflow. The original demand-classification result should not be used as a business conclusion because the previous target definition leaked through engineered segment inputs. The corrected classification section is retained to demonstrate leakage prevention, baseline comparison, cross-validation, and model tuning.
+
+## Recommended next step for a real project
+
+Use a genuine longitudinal dataset containing actual sales or registration counts by month, state, brand, and model. Define demand from future observed sales and evaluate with a time-based holdout. This would allow the project to make market conclusions rather than methods-only conclusions.
